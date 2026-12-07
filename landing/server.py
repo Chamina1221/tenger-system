@@ -6,13 +6,20 @@
 - public/ хавтас доторх файлуудыг (index.html, лого, зураг) харуулна.
 - "Холбоо барих" маягтаас ирсэн хүсэлтийг messages.csv файлд хадгална.
 - "AI туслах" чатын асуултыг OpenAI руу илгээж, хариуг буцаана.
-  OpenAI-ийн түлхүүрийг ../.env файлын OPENAI_API_KEY-ээс уншина.
-  Түлхүүр зөвхөн энэ сервер дээр байна, хөтөг (browser) рүү хэзээ ч очихгүй.
+  OpenAI-ийн түлхүүрийг .env файлаас, файл байхгүй бол орчны хувьсагчаас
+  (OPENAI_API_KEY) уншина. Түлхүүр зөвхөн энэ сервер дээр байна, хөтөг рүү хэзээ ч очихгүй.
+
+Байршуулахад (Render, Railway г.м.):
+  Root Directory: landing
+  Build Command:  pip install -r requirements.txt
+  Start Command:  python server.py
+  Environment:    OPENAI_API_KEY=...  (PORT-ыг платформ өөрөө өгнө)
 """
 
 import csv
 import json
 import os
+import sys
 import threading
 import time
 import urllib.error
@@ -25,14 +32,21 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 HERE = os.path.dirname(os.path.abspath(__file__))
 PUBLIC = os.path.join(HERE, "public")
 MESSAGES = os.path.join(HERE, "messages.csv")   # public/-ээс гадна: вэбээр харагдахгүй
-ENV_FILE = os.path.join(HERE, "..", ".env")
-PORT = 3000
+# Байршуулах платформ (Render, Railway г.м.) PORT-ыг өөрөө өгнө. Компьютер дээр 3000.
+PORT = int(os.environ.get("PORT") or 3000)
+# 0.0.0.0 = бүх хаягаас хүсэлт хүлээж авна (платформ дээр заавал хэрэгтэй)
+HOST = os.environ.get("HOST") or "0.0.0.0"
 FIELDS = {"name": 100, "phone": 30, "service": 50, "people": 5, "destination": 200, "date": 10, "message": 2000}
 
 
 def load_env(path):
-    """.env файлыг уншиж орчны хувьсагчид нэмнэ (нэмэлт сан шаардлагагүй)."""
-    if not os.path.exists(path):
+    """.env файлыг уншиж орчны хувьсагчид нэмнэ (нэмэлт сан шаардлагагүй).
+
+    Файл байхгүй бол юу ч хийхгүй — тэр үед түлхүүрүүдийг платформын
+    орчны хувьсагчаас (Environment Variables) уншина. Хоёуланд нь байвал
+    орчны хувьсагч давуу эрхтэй (setdefault нь байгаа утгыг дарахгүй).
+    """
+    if not os.path.isfile(path):
         return
     with open(path, encoding="utf-8-sig") as f:
         for line in f:
@@ -42,7 +56,10 @@ def load_env(path):
                 os.environ.setdefault(key.strip(), value.strip().strip('"').strip("'"))
 
 
-load_env(ENV_FILE)
+# landing/.env эсвэл төслийн үндсэн хавтасны .env (аль нь байгааг нь)
+load_env(os.path.join(HERE, ".env"))
+load_env(os.path.join(HERE, "..", ".env"))
+sys.stdout.reconfigure(line_buffering=True)   # платформын лог дээр мөр бүр шууд харагдана
 
 # ---------------------------------------------------------
 # AI туслах
@@ -177,6 +194,19 @@ def ask_openai(history):
 # ---------------------------------------------------------
 
 class Handler(SimpleHTTPRequestHandler):
+    def list_directory(self, path):
+        """Хавтасны файлуудын жагсаалтыг гадны хүнд харуулахгүй."""
+        self.send_error(404)
+        return None
+
+    def client_ip(self):
+        """Хэрэглэгчийн жинхэнэ IP. Платформ дээр хүсэлт прокси дамжиж ирдэг тул
+        X-Forwarded-For-ын хамгийн сүүлийн утгыг (прокси өөрөө нэмсэн, хуурах боломжгүй) авна."""
+        fwd = self.headers.get("X-Forwarded-For", "")
+        if fwd.strip():
+            return fwd.split(",")[-1].strip()
+        return self.client_address[0]
+
     def send_json(self, obj, status=200):
         body = json.dumps(obj, ensure_ascii=False).encode("utf-8")
         self.send_response(status)
@@ -206,7 +236,7 @@ class Handler(SimpleHTTPRequestHandler):
         data = self.read_json()
         if not isinstance(data, dict):
             return self.send_json({"error": "Асуултаа дахин бичээрэй."}, 400)
-        if too_many_chats(self.client_address[0]):
+        if too_many_chats(self.client_ip()):
             return self.send_json({"error": "Та олон асуулт асуулаа. Хэдэн минут амраад дахин асуугаарай."}, 429)
         try:
             answer = ask_openai(clean_history(data.get("messages")))
@@ -234,9 +264,10 @@ class Handler(SimpleHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    server = ThreadingHTTPServer(("127.0.0.1", PORT), partial(Handler, directory=PUBLIC))
-    print(f"Tenger Travel: http://localhost:{PORT}  (зогсоох: Ctrl + C)")
-    print(f"AI туслах: загвар {OPENAI_MODEL}, түлхүүр {'олдлоо' if os.environ.get('OPENAI_API_KEY') else 'АЛГА — .env-д OPENAI_API_KEY нэмнэ үү'}")
+    server = ThreadingHTTPServer((HOST, PORT), partial(Handler, directory=PUBLIC))
+    print(f"Tenger Travel: {HOST}:{PORT} дээр асаалаа. Компьютер дээр: http://localhost:{PORT}  (зогсоох: Ctrl + C)")
+    print(f"AI туслах: загвар {OPENAI_MODEL}, түлхүүр "
+          f"{'олдлоо' if os.environ.get('OPENAI_API_KEY') else 'АЛГА — .env эсвэл орчны хувьсагчид OPENAI_API_KEY нэмнэ үү'}")
     try:
         server.serve_forever()
     except KeyboardInterrupt:
