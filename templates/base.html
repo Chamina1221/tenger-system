@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="mn">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Самбар{% endblock %} · Tenger Travel</title>
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='tenger-travel-icon-color.svg') }}">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&family=Montserrat:wght@600;700&display=swap&subset=cyrillic,cyrillic-ext" rel="stylesheet">
+  <style>
+    /* Брэндийн өнгө (брэнд бук, 3-р хуудас) */
+    :root {
+      --neutral:   #F5FAFF;  /* 60% — дэвсгэр */
+      --primary:   #0840AE;  /* 30% — гарчиг, товч, гол хэсэг */
+      --secondary: #3AB4EE;  /*  7% — туслах өнгө */
+      --accent:    #F99B31;  /*  3% — онцлох жижиг хэсэг */
+      --white:     #FFFFFF;
+      --line:      #D6E4F5;
+      --muted:     #4A5E80;
+      --heading: "Montserrat", system-ui, sans-serif;
+      --body:    "Inter", system-ui, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; }
+    body { font-family: var(--body); font-weight: 400; background: var(--neutral); color: var(--primary); line-height: 1.55; }
+    h1, h2, h3 { font-family: var(--heading); font-weight: 700; margin: 0; letter-spacing: -0.01em; }
+
+    .logo { display: block; height: 44px; width: auto; }   /* хамгийн бага 72px өргөнөөс том */
+
+    /* Зүүн цэс */
+    .app { display: grid; grid-template-columns: 248px 1fr; min-height: 100vh; }
+    .sidebar { position: sticky; top: 0; height: 100vh; background: var(--primary); color: var(--white); padding: 28px 18px; display: flex; flex-direction: column; gap: 32px; }
+    .sidebar .logo { height: 48px; margin: 0 8px; }
+    .menu { display: flex; flex-direction: column; gap: 4px; }
+    .menu a { display: flex; align-items: center; gap: 12px; padding: 11px 14px; border-radius: 10px; color: rgba(255,255,255,.82); text-decoration: none; font-family: var(--heading); font-weight: 600; font-size: 15px; border-left: 4px solid transparent; }
+    .menu a:hover { background: rgba(255,255,255,.08); color: var(--white); }
+    .menu a.active { background: rgba(255,255,255,.14); color: var(--white); border-left-color: var(--accent); }
+    .menu svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+    .side-user { margin-top: auto; display: flex; flex-direction: column; gap: 10px; padding: 0 8px; font-size: 13px; color: rgba(255,255,255,.75); word-break: break-all; }
+    .side-user .btn-ghost { background: transparent; color: var(--white); border-color: rgba(255,255,255,.35); }
+    .side-user .btn-ghost:hover { border-color: var(--white); }
+
+    .wrap { width: 100%; max-width: 1200px; padding: 40px 36px 64px; }
+
+    /* Хүснэгт */
+    .card.table-card { padding: 0; overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th { text-align: left; font-family: var(--heading); font-weight: 600; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); background: var(--neutral); padding: 12px 16px; border-bottom: 2px solid var(--primary); white-space: nowrap; }
+    td { padding: 14px 16px; border-bottom: 1px solid var(--line); color: #1E2F52; vertical-align: top; }
+    tbody tr:last-child td { border-bottom: 0; }
+    tbody tr:hover td { background: #FAFCFF; }
+    td.strong { font-weight: 500; color: var(--primary); min-width: 170px; }
+    td.muted { color: var(--muted); }
+    .nowrap { white-space: nowrap; }
+    .tag.status-pending   { background: #FFF3E6; border-color: var(--accent); color: #7A3E00; }
+    .tag.status-confirmed { background: var(--primary); border-color: var(--primary); color: var(--white); }
+    .tag.status-cancelled { background: var(--neutral); border-color: var(--line); color: var(--muted); text-decoration: line-through; }
+
+    /* Батлах / Татгалзах */
+    .post-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+    .post-head h2 { margin-bottom: 10px; }
+    .actions { display: flex; gap: 8px; flex: none; }
+    .actions button { padding: 8px 16px; border-radius: 999px; font: 600 14px var(--heading); cursor: pointer; border: 1px solid var(--primary); }
+    .btn-approve { background: var(--primary); color: var(--white); }
+    .btn-approve:hover { background: #06348F; }
+    .btn-reject { background: var(--white); color: var(--primary); border-color: var(--line) !important; }
+    .btn-reject:hover { border-color: var(--primary) !important; }
+    .tag.status-rejected { background: var(--neutral); border-color: var(--line); color: var(--muted); text-decoration: line-through; }
+    .post:target { border-color: var(--secondary); box-shadow: 0 0 0 3px rgba(58, 180, 238, .25); }
+    .flash { padding: 12px 16px; border-radius: 10px; margin-bottom: 20px; font-size: 14px; font-weight: 500; }
+    .flash-success { background: #E8F6FD; border-left: 4px solid var(--secondary); color: var(--primary); }
+    .flash-error { background: #FFF3E6; border-left: 4px solid var(--accent); color: #7A3E00; }
+    @media (max-width: 560px) { .post-head { flex-direction: column; gap: 4px; } .actions { margin-bottom: 10px; } }
+
+    /* Аялал, Ажилтан — жагсаалт, маягт */
+    .title-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 8px; }
+    .title-row .page-title { margin: 0; }
+    .btn.btn-inline { width: auto; margin: 0; padding: 11px 20px; text-decoration: none; white-space: nowrap; }
+    .search { display: flex; gap: 10px; align-items: center; margin-bottom: 16px; }
+    .search input { flex: 1; min-width: 0; padding: 11px 14px 11px 40px; background: var(--white) url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%234A5E80%27 stroke-width=%272%27 stroke-linecap=%27round%27%3E%3Ccircle cx=%2711%27 cy=%2711%27 r=%277%27/%3E%3Cpath d=%27M20 20l-4-4%27/%3E%3C/svg%3E") no-repeat 14px center / 18px; }
+    .btn-sm { padding: 5px 12px; font-size: 13px; text-decoration: none; display: inline-block; }
+    .btn-danger { color: #A4161A; }
+    .btn-danger:hover { border-color: #A4161A; }
+    th.right, td.right { text-align: right; }
+    td.right .btn-sm + .btn-sm { margin-left: 6px; }
+    .tag.status-active { background: var(--primary); border-color: var(--primary); color: var(--white); }
+    .tag.status-full   { background: #FFF3E6; border-color: var(--accent); color: #7A3E00; }
+    .tag.status-leave  { background: #FFF3E6; border-color: var(--accent); color: #7A3E00; }
+    .tag.status-closed, .tag.status-left { background: var(--neutral); border-color: var(--line); color: var(--muted); }
+    .back { display: inline-block; margin-bottom: 18px; color: var(--primary); text-decoration: none; font-size: 14px; font-weight: 500; }
+    .back:hover { text-decoration: underline; }
+    .card.form-card { max-width: 760px; padding: 28px; }
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 20px; }
+    .field.wide { grid-column: 1 / -1; }
+    .req { color: var(--accent); }
+    select, textarea { width: 100%; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; font: inherit; color: var(--primary); background: var(--white); }
+    textarea { resize: vertical; }
+    select:focus, textarea:focus { outline: none; border-color: var(--secondary); box-shadow: 0 0 0 3px rgba(58, 180, 238, .25); }
+    .has-error input, .has-error select, .has-error textarea { border-color: #A4161A; }
+    .field-error { color: #A4161A; font-size: 13px; margin-top: 4px; }
+    .form-actions { display: flex; gap: 12px; align-items: center; margin-top: 26px; }
+    .form-actions .btn-ghost { text-decoration: none; }
+    .card.confirm { max-width: 560px; padding: 32px; border-top: 4px solid #A4161A; }
+    .confirm p { color: #1E2F52; }
+    .summary { display: grid; grid-template-columns: auto 1fr; gap: 8px 20px; margin: 20px 0 0; padding: 16px 18px; background: var(--neutral); border-radius: 10px; font-size: 14px; }
+    .summary dt { color: var(--muted); }
+    .summary dd { margin: 0; font-weight: 500; }
+    .btn.btn-delete { background: #A4161A; }
+    .btn.btn-delete:hover { background: #82110F; }
+    code { background: var(--neutral); padding: 1px 6px; border-radius: 4px; font-size: 13px; }
+    @media (max-width: 640px) { .form-grid { grid-template-columns: 1fr; } .search { flex-wrap: wrap; } }
+
+    /* Төлөвлөгөө оруулах */
+    .muted { color: var(--muted); }
+    .tag-format { background: #E8F6FD; border-color: var(--secondary); }
+    .pub-date strong { color: var(--primary); font-weight: 600; }
+    .visual { margin-top: 12px; border-top: 1px dashed var(--line); padding-top: 10px; }
+    .visual summary { cursor: pointer; font-size: 14px; font-weight: 500; color: var(--primary); }
+    .visual-text { white-space: pre-line; margin-top: 8px; font-size: 14px; color: #1E2F52; background: var(--neutral); border-radius: 10px; padding: 12px 14px; }
+    .dropzone { display: flex; flex-direction: column; align-items: center; gap: 6px; margin: 0; padding: 36px 20px; border: 2px dashed var(--secondary); border-radius: 14px; background: var(--neutral); cursor: pointer; text-align: center; }
+    .dropzone:hover { border-color: var(--primary); }
+    .dropzone strong { font-family: var(--heading); font-size: 17px; }
+    .dropzone span { color: var(--muted); font-size: 14px; }
+    .dropzone input { width: auto; border: 0; background: transparent; padding: 6px 0 0; font-size: 14px; }
+    .hint { color: var(--muted); font-size: 13px; margin: 14px 0 0; }
+    .card.help { max-width: 760px; margin-top: 18px; }
+    .card.help h2 { font-size: 17px; margin-bottom: 12px; }
+    .card.help th { background: transparent; }
+    .card.help td { padding: 10px 16px; }
+    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 18px; }
+    .stat { background: var(--white); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; }
+    .stat strong { display: block; font: 700 30px var(--heading); color: var(--primary); }
+    .stat span { color: var(--muted); font-size: 14px; }
+    .stat-new { border-color: var(--primary); border-width: 2px; }
+    .stat-warn strong { color: #A4161A; }
+    .error ul { margin: 6px 0 0; padding-left: 20px; }
+    .card.confirm-import { border-left: 4px solid var(--accent); margin-bottom: 22px; }
+    .card.confirm-import p { margin: 0; }
+    .section-title { font-size: 18px; margin: 0 0 12px; }
+    .card.already { margin-top: 16px; }
+    .already summary { cursor: pointer; font-weight: 500; }
+    .already ul { margin: 10px 0 0; padding-left: 20px; font-size: 14px; }
+    @media (max-width: 640px) { .stats { grid-template-columns: 1fr; } }
+
+    /* «Удахгүй» хуудас */
+    .card.soon { text-align: center; padding: 56px 24px; }
+    .soon img { margin: 0 auto 18px; display: block; }
+    .soon h2 { font-size: 26px; margin-bottom: 8px; }
+    .soon p { color: var(--muted); margin: 0; }
+
+    @media (max-width: 860px) {
+      .app { grid-template-columns: 1fr; }
+      .sidebar { position: static; height: auto; padding: 16px; gap: 14px; }
+      .sidebar .logo { height: 36px; margin: 0; }
+      .menu { flex-direction: row; overflow-x: auto; }
+      .menu a { border-left: 0; border-bottom: 3px solid transparent; border-radius: 8px 8px 0 0; white-space: nowrap; }
+      .menu a.active { border-bottom-color: var(--accent); }
+      .side-user { flex-direction: row; align-items: center; justify-content: space-between; padding: 0; }
+      .wrap { padding: 28px 18px 48px; }
+    }
+    .eyebrow { font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; }
+    .page-title { font-size: 32px; line-height: 1.15; margin-bottom: 8px; }
+    .page-sub { color: var(--muted); margin: 0 0 18px; }
+
+    /* Брэндийн гурван зураас (Найдвартай · Нөхөрсөг · Хялбар) */
+    .stripes { display: flex; gap: 6px; margin: 0 0 22px; }
+    .stripes span { height: 6px; width: 48px; border-radius: 3px; }
+    .stripes span:nth-child(1) { background: var(--secondary); }
+    .stripes span:nth-child(2) { background: var(--accent); }
+    .stripes span:nth-child(3) { background: var(--primary); }
+
+    .card { background: var(--white); border: 1px solid var(--line); border-radius: 14px; padding: 22px 24px; }
+    .post { margin-bottom: 14px; transition: border-color .15s, box-shadow .15s; }
+    .post:hover { border-color: var(--secondary); box-shadow: 0 6px 20px rgba(8, 64, 174, .08); }
+    .post h2 { font-size: 19px; line-height: 1.3; margin-bottom: 10px; }
+    .post p { margin: 12px 0 0; color: #1E2F52; }
+    .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+
+    .tag { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 500; border: 1px solid var(--line); background: var(--neutral); color: var(--primary); }
+    .tag.status-draft     { background: var(--white); border-color: var(--secondary); color: var(--primary); }
+    .tag.status-ready     { background: var(--secondary); border-color: var(--secondary); color: var(--white); }
+    .tag.status-published { background: var(--primary); border-color: var(--primary); color: var(--white); }
+
+    .count { display: inline-block; min-width: 32px; padding: 2px 10px; margin-left: 6px; border-radius: 999px; background: var(--accent); color: var(--white); font-size: 16px; text-align: center; vertical-align: middle; }
+    .empty { text-align: center; color: var(--muted); padding: 40px 24px; }
+
+    /* Маягт */
+    label { display: block; font-size: 14px; font-weight: 500; margin: 16px 0 6px; }
+    input { width: 100%; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; font: inherit; color: var(--primary); background: var(--white); }
+    input:focus { outline: none; border-color: var(--secondary); box-shadow: 0 0 0 3px rgba(58, 180, 238, .25); }
+    .btn { display: inline-block; width: 100%; margin-top: 22px; padding: 13px 18px; border: 0; border-radius: 10px; background: var(--primary); color: var(--white); font-family: var(--heading); font-weight: 600; font-size: 15px; cursor: pointer; }
+    .btn:hover { background: #06348F; }
+    .btn-ghost { padding: 7px 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--white); color: var(--primary); font: 500 14px var(--body); cursor: pointer; }
+    .btn-ghost:hover { border-color: var(--primary); }
+    .error { background: #FFF3E6; border-left: 4px solid var(--accent); color: #7A3E00; padding: 10px 14px; border-radius: 8px; margin: 12px 0 0; font-size: 14px; }
+
+    /* Нэвтрэх хуудас */
+    .login { min-height: 100vh; display: grid; grid-template-columns: 1fr 1fr; }
+    .login-brand { background: var(--primary); color: var(--white); padding: 48px; display: flex; flex-direction: column; justify-content: space-between; }
+    .login-brand .logo { height: 64px; }
+    .login-brand h2 { font-size: 34px; line-height: 1.2; max-width: 420px; }
+    .login-brand .stripes { margin: 24px 0 0; }
+    .login-brand .stripes span:nth-child(3) { background: var(--white); }
+    .login-brand small { font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; opacity: .75; }
+    .login-form { display: flex; align-items: center; justify-content: center; padding: 48px 24px; }
+    .login-form .card { width: 100%; max-width: 400px; padding: 32px; }
+    .login-form h1 { font-size: 26px; margin-bottom: 6px; }
+    .login-form .page-sub { margin-bottom: 4px; }
+    @media (max-width: 760px) {
+      .login { grid-template-columns: 1fr; }
+      .login-brand { padding: 32px 24px; gap: 32px; }
+      .login-brand h2 { font-size: 26px; }
+      .page-title { font-size: 26px; }
+    }
+  </style>
+</head>
+<body>{% block body %}{% endblock %}</body>
+</html>

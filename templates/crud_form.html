@@ -1,0 +1,45 @@
+{% extends "layout.html" %}
+{% set heading = (cfg.one|capitalize ~ ' засах') if row_id else ('Шинэ ' ~ cfg.one ~ ' нэмэх') %}
+{% block title %}{{ heading }}{% endblock %}
+{% block content %}
+  <a class="back" href="{{ url_for('crud_list', table=table) }}">← {{ cfg.title }} руу буцах</a>
+  <div class="eyebrow">{{ cfg.eyebrow }}</div>
+  <h1 class="page-title">{{ heading }}</h1>
+  <div class="stripes"><span></span><span></span><span></span></div>
+
+  <form class="card form-card" method="post" novalidate>
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    {% if errors %}<div class="error">{{ errors.get('_', 'Зарим талбар буруу байна. Улаанаар тэмдэглэсэн хэсгийг засна уу.') }}</div>{% endif %}
+
+    <div class="form-grid">
+    {% for f in cfg.fields %}
+      {% set v = values[f.name] %}
+      <div class="field {{ 'wide' if f.type == 'textarea' }} {{ 'has-error' if errors[f.name] }}">
+        <label for="{{ f.name }}">{{ f.label }}{% if f.required %} <span class="req">*</span>{% endif %}</label>
+        {% if f.type == 'select' %}
+          <select id="{{ f.name }}" name="{{ f.name }}">
+            {% for key, label in f.options.items() %}
+              <option value="{{ key }}" {{ 'selected' if v == key }}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        {% elif f.type == 'textarea' %}
+          <textarea id="{{ f.name }}" name="{{ f.name }}" rows="4" maxlength="{{ max_len(f) }}">{{ v }}</textarea>
+        {% else %}
+          <input id="{{ f.name }}" name="{{ f.name }}" value="{{ v }}"
+                 type="{{ {'int': 'number', 'money': 'number', 'date': 'date', 'email': 'email'}.get(f.type, 'text') }}"
+                 {% if f.min is defined %}min="{{ f.min }}"{% endif %}
+                 {% if f.max is defined %}max="{{ f.max }}"{% endif %}
+                 {% if f.type in ('text', 'email') %}maxlength="{{ max_len(f) }}"{% endif %}
+                 {% if f.type == 'money' %}step="1000"{% endif %}>
+        {% endif %}
+        {% if errors[f.name] %}<div class="field-error">{{ errors[f.name] }}</div>{% endif %}
+      </div>
+    {% endfor %}
+    </div>
+
+    <div class="form-actions">
+      <button class="btn btn-inline" type="submit">Хадгалах</button>
+      <a class="btn-ghost" href="{{ url_for('crud_list', table=table) }}">Болих</a>
+    </div>
+  </form>
+{% endblock %}

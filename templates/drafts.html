@@ -1,0 +1,57 @@
+{% extends "layout.html" %}
+{% block title %}Контент{% endblock %}
+{% set status_mn = {'draft': 'Хүлээгдэж буй', 'ready': 'Батлагдсан', 'rejected': 'Татгалзсан', 'published': 'Нийтлэгдсэн'} %}
+{% set platform_mn = {'facebook': 'Фэйсбүүк', 'instagram': 'Инстаграм', 'tiktok': 'ТикТок', 'youtube': 'Ютүб', 'twitter': 'Твиттер', 'x': 'Икс'} %}
+{% set format_mn = {'static post': 'Нэг зурагтай пост', 'carousel': 'Карусель', 'reel': 'Рийл', 'reels': 'Рийл', 'story': 'Стори', 'video': 'Видео'} %}
+{% block content %}
+  <div class="eyebrow">Контент</div>
+  <div class="title-row">
+    <h1 class="page-title">Ноорог постууд <span class="count">{{ drafts|length }}</span></h1>
+    <a class="btn btn-inline" href="{{ url_for('import_plan') }}">Төлөвлөгөө оруулах</a>
+  </div>
+  <p class="page-sub">Сошиалд гаргахаар бэлдэж буй бүх пост энд байна.</p>
+  <div class="stripes"><span></span><span></span><span></span></div>
+
+  {% if not plan_ready %}
+    <div class="flash flash-error">Төлөвлөгөө оруулахын тулд эхлээд <code>supabase_content_plan.sql</code> файлыг Supabase дээр ажиллуулна уу.</div>
+  {% endif %}
+
+  {% for d in drafts %}
+    <article class="card post" id="draft-{{ d.id }}">
+      <div class="post-head">
+        <h2>{{ d.title }}</h2>
+        {% if d.status == 'draft' %}
+        <form class="actions" method="post" action="{{ url_for('change_draft_status', draft_id=d.id) }}">
+          <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+          <button class="btn-approve" type="submit" name="action" value="approve">Батлах</button>
+          <button class="btn-reject" type="submit" name="action" value="reject">Татгалзах</button>
+        </form>
+        {% endif %}
+      </div>
+      <div class="meta">
+        <span class="tag status-{{ d.status }}">{{ status_mn.get(d.status, d.status) }}</span>
+        {% if d.platform %}
+          {% for p in d.platform.split(',') if p.strip() %}
+            <span class="tag">{{ platform_mn.get(p.strip()|lower, p.strip()) }}</span>
+          {% endfor %}
+        {% endif %}
+        {% if d.format %}<span class="tag tag-format">{{ format_mn.get(d.format|lower, d.format) }}</span>{% endif %}
+        {% if d.publish_date %}
+          <span class="pub-date">Нийтлэх: <strong>{{ d.publish_date|replace('-', '.') }}</strong></span>
+        {% else %}
+          <span>{{ d.created_at[:10]|replace('-', '.') }}</span>
+        {% endif %}
+        {% if d.content_id %}<span class="muted">№ {{ d.content_id }}</span>{% endif %}
+      </div>
+      {% if d.body %}<p>{{ d.body }}</p>{% endif %}
+      {% if d.visual_idea %}
+        <details class="visual">
+          <summary>Зургийн санаа</summary>
+          <div class="visual-text">{{ d.visual_idea }}</div>
+        </details>
+      {% endif %}
+    </article>
+  {% else %}
+    <div class="card empty">Одоогоор ноорог пост алга байна. «Төлөвлөгөө оруулах» товчоор Excel-ээс нэмж болно.</div>
+  {% endfor %}
+{% endblock %}

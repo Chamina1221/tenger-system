@@ -1,0 +1,17 @@
+<div class="card soon">
+  <img src="{{ url_for('static', filename='tenger-travel-icon-color.svg') }}" alt="" width="72">
+  {% if kind == 'not_found' %}
+    <h2>Хуудас олдсонгүй</h2>
+    <p>Таны хайсан хуудас байхгүй эсвэл хаяг нь өөрчлөгдсөн байна.</p>
+  {% elif kind == 'missing' %}
+    <h2>Хүснэгт олдсонгүй</h2>
+    <p>Supabase дээр энэ хүснэгт хараахан үүсээгүй байна. <code>supabase_tours_staff.sql</code> файлыг SQL Editor дээр ажиллуулна уу.</p>
+  {% elif kind == 'blocked' %}
+    <h2>Хүсэлт хаагдлаа</h2>
+    <p>Бичсэн үгэнд хамгаалалтын системд хориглогдсон тэмдэгт орсон байна. Энгийн үгээр дахин оролдоно уу.</p>
+  {% else %}
+    <h2>Уучлаарай, алдаа гарлаа</h2>
+    <p>Supabase-тэй холбогдоход асуудал гарлаа. Хэсэг хүлээгээд дахин оролдоно уу.</p>
+  {% endif %}
+  <p style="margin-top:20px"><a class="btn-ghost" style="text-decoration:none" href="{{ url_for('drafts') }}">Нүүр хуудас руу буцах</a></p>
+</div>

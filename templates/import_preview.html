@@ -1,0 +1,66 @@
+{% extends "layout.html" %}
+{% block title %}Оруулах уу?{% endblock %}
+{% block content %}
+  <a class="back" href="{{ url_for('import_plan') }}">← Өөр файл сонгох</a>
+  <div class="eyebrow">Төлөвлөгөө оруулах</div>
+  <h1 class="page-title">
+    {% if new_rows %}{{ new_rows|length }} пост нэмэх үү?{% else %}Шинэ пост алга{% endif %}
+  </h1>
+  <p class="page-sub">«{{ filename }}» файлыг шалгалаа.</p>
+  <div class="stripes"><span></span><span></span><span></span></div>
+
+  <div class="stats">
+    <div class="stat stat-new"><strong>{{ new_rows|length }}</strong><span>шинээр нэмэгдэнэ</span></div>
+    <div class="stat"><strong>{{ already|length + dup_in_file }}</strong><span>давхардсан тул алгасна</span></div>
+    <div class="stat {{ 'stat-warn' if errors }}"><strong>{{ errors|length }}</strong><span>алдаатай мөр</span></div>
+  </div>
+
+  {% if errors %}
+    <div class="error" style="margin:0 0 18px">
+      <strong>Эдгээр мөр алдаатай тул орохгүй:</strong>
+      <ul>{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>
+    </div>
+  {% endif %}
+
+  {% if new_rows %}
+    <form class="card confirm-import" method="post" action="{{ url_for('import_plan_confirm') }}">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <input type="hidden" name="token" value="{{ token }}">
+      <p><strong>{{ new_rows|length }} пост</strong> Контент цэсэнд <strong>«Хүлээгдэж буй»</strong> төлөвтэй нэмэгдэнэ. Оруулах уу?</p>
+      <div class="form-actions" style="margin-top:14px">
+        <button class="btn btn-inline" type="submit">Тийм, {{ new_rows|length }} пост оруулах</button>
+        <a class="btn-ghost" href="{{ url_for('drafts') }}">Үгүй, болих</a>
+      </div>
+    </form>
+
+    <h2 class="section-title">Нэмэгдэх постууд</h2>
+    <div class="card table-card">
+      <table>
+        <thead><tr><th>Дугаар</th><th>Огноо</th><th>Платформ</th><th>Хэлбэр</th><th>Сэдэв</th></tr></thead>
+        <tbody>
+          {% for r in new_rows %}
+          <tr>
+            <td class="nowrap muted">{{ r.content_id }}</td>
+            <td class="nowrap">{{ (r.publish_date or '—')|replace('-', '.') }}</td>
+            <td>{{ r.platform or '—' }}</td>
+            <td class="nowrap">{{ r.format or '—' }}</td>
+            <td class="strong">{{ r.title }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="card empty">
+      Энэ файлын бүх пост самбарт аль хэдийн байна. Нэмэх зүйл алга.
+      <p><a class="btn-ghost" style="text-decoration:none" href="{{ url_for('drafts') }}">Контент руу буцах</a></p>
+    </div>
+  {% endif %}
+
+  {% if already %}
+    <details class="card already">
+      <summary>Аль хэдийн байгаа тул алгасах {{ already|length }} пост</summary>
+      <ul>{% for r in already %}<li><span class="muted">{{ r.content_id }}</span> — {{ r.title }}</li>{% endfor %}</ul>
+    </details>
+  {% endif %}
+{% endblock %}

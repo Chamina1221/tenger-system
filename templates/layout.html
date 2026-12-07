@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{# (хэсэг, хаяг, нэр, дүрс) #}
+{% set menu = [
+  ('drafts',   url_for('drafts'),                   'Контент',  'M4 5h16M4 10h16M4 15h10M4 20h7'),
+  ('facebook', url_for('facebook'),                 'Фэйсбүүк', 'M14 8h3V4h-3a4 4 0 0 0-4 4v3H7v4h3v6h4v-6h3l1-4h-4V8z'),
+  ('chat',     url_for('chat'),                     'Чат',      'M4 5h16v11H9l-5 4V5z'),
+  ('bookings', url_for('bookings'),                 'Захиалга', 'M5 5h14v15H5zM5 10h14M9 3v4M15 3v4'),
+  ('tours',    url_for('crud_list', table='tours'), 'Аялал',    'M3 20l6-12 4 7 3-4 5 9zM16 6a2 2 0 1 0 0-.01'),
+  ('staff',    url_for('crud_list', table='staff'), 'Ажилтан',  'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21v-1a7 7 0 0 1 14 0v1M17 11a3 3 0 1 0 0-6M22 21v-1a5 5 0 0 0-4-4.9'),
+] %}
+{% set section = (request.view_args or {}).get('table') or request.endpoint %}
+{% block body %}
+<div class="app">
+  <aside class="sidebar">
+    <img class="logo" src="{{ url_for('static', filename='tenger-travel-full-white.svg') }}" alt="Tenger Travel">
+    <nav class="menu">
+      {% for key, href, label, icon in menu %}
+        <a href="{{ href }}" class="{{ 'active' if section == key }}">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="{{ icon }}"/></svg>
+          <span>{{ label }}</span>
+        </a>
+      {% endfor %}
+    </nav>
+    <div class="side-user">
+      <span>{{ session.email }}</span>
+      <form method="post" action="{{ url_for('logout') }}"><button class="btn-ghost" type="submit">Гарах</button></form>
+    </div>
+  </aside>
+
+  <main class="wrap">
+    {% for kind, message in get_flashed_messages(with_categories=true) %}
+      <div class="flash flash-{{ kind }}" role="status">{{ message }}</div>
+    {% endfor %}
+    {% block content %}{% endblock %}
+  </main>
+</div>
+{% endblock %}

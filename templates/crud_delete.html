@@ -1,0 +1,30 @@
+{% extends "layout.html" %}
+{% block title %}Устгах уу?{% endblock %}
+{% block content %}
+  <a class="back" href="{{ url_for('crud_list', table=table) }}">← {{ cfg.title }} руу буцах</a>
+  <div class="card confirm">
+    <div class="eyebrow">{{ cfg.eyebrow }} устгах</div>
+    <h1 class="page-title">Та итгэлтэй байна уу?</h1>
+    <p>Доорх {{ cfg.one }} бүр мөсөн устах бөгөөд <strong>буцааж сэргээх боломжгүй</strong>.</p>
+
+    <dl class="summary">
+      {% for f in cfg.fields if f.name in cfg.columns %}
+        {% set v = row[f.name] %}
+        <dt>{{ f.label }}</dt>
+        <dd>
+          {%- if v is none or v == '' -%}—
+          {%- elif f.type == 'select' -%}{{ f.options.get(v, v) }}
+          {%- elif f.type == 'money' -%}{{ v|money }}
+          {%- elif f.type == 'date' -%}{{ v|replace('-', '.') }}
+          {%- else -%}{{ v }}{%- endif -%}
+        </dd>
+      {% endfor %}
+    </dl>
+
+    <form class="form-actions" method="post">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <button class="btn btn-inline btn-delete" type="submit">Тийм, устгах</button>
+      <a class="btn-ghost" href="{{ url_for('crud_list', table=table) }}">Үгүй, буцах</a>
+    </form>
+  </div>
+{% endblock %}

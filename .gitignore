@@ -1,0 +1,23 @@
+# ---------- Нууц мэдээлэл (хэзээ ч GitHub-д бүү оруул) ----------
+# Supabase, OpenAI-ийн түлхүүрүүд
+.env
+.env.*
+!.env.example
+
+# ---------- Хүмүүсийн хувийн мэдээлэл ----------
+# Landing page-ийн маягтаас ирсэн хүсэлтүүд (хүмүүсийн утас, нэр)
+landing/messages.csv
+
+# ---------- Python-ы түр файлууд ----------
+.venv/
+venv/
+__pycache__/
+*.pyc
+
+# ---------- Бусад түр файлууд ----------
+*.log
+*.tmp
+~$*
+.DS_Store
+Thumbs.db
+.claude/settings.local.json

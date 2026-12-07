@@ -1,0 +1,44 @@
+{% extends "layout.html" %}
+{% block title %}Захиалга{% endblock %}
+{% set status_mn = {'pending': 'Хүлээгдэж буй', 'confirmed': 'Баталгаажсан', 'cancelled': 'Цуцлагдсан'} %}
+{% block content %}
+  <div class="eyebrow">Захиалга</div>
+  <h1 class="page-title">Захиалгууд <span class="count">{{ bookings|length }}</span></h1>
+  <p class="page-sub">Хэрэглэгчдийн хийсэн бүх захиалга, огнооны дарааллаар.</p>
+  <div class="stripes"><span></span><span></span><span></span></div>
+
+  {% if bookings %}
+  <div class="card table-card">
+    <table>
+      <thead>
+        <tr>
+          <th>Огноо</th>
+          <th>Цаг</th>
+          <th>Нэр</th>
+          <th>Утас</th>
+          <th>И-мэйл</th>
+          <th>Үйлчилгээ</th>
+          <th>Төлөв</th>
+          <th>Тэмдэглэл</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for b in bookings %}
+        <tr>
+          <td class="nowrap">{{ b.booking_date|replace('-', '.') }}</td>
+          <td class="nowrap">{{ (b.booking_time or '')[:5] or '—' }}</td>
+          <td class="strong">{{ b.customer_name }}</td>
+          <td class="nowrap">{{ b.phone or '—' }}</td>
+          <td>{{ b.email or '—' }}</td>
+          <td>{{ b.service }}</td>
+          <td><span class="tag status-{{ b.status }}">{{ status_mn.get(b.status, b.status) }}</span></td>
+          <td class="muted">{{ b.note or '—' }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    <div class="card empty">Одоогоор захиалга алга байна.</div>
+  {% endif %}
+{% endblock %}

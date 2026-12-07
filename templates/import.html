@@ -1,0 +1,54 @@
+{% extends "layout.html" %}
+{% block title %}Төлөвлөгөө оруулах{% endblock %}
+{% block content %}
+  <a class="back" href="{{ url_for('drafts') }}">← Контент руу буцах</a>
+  <div class="eyebrow">Контент</div>
+  <h1 class="page-title">Төлөвлөгөө оруулах</h1>
+  <p class="page-sub">Excel файлын мөр бүр нэг пост болж, «Хүлээгдэж буй» төлөвтэй нэмэгдэнэ.</p>
+  <div class="stripes"><span></span><span></span><span></span></div>
+
+  {% if not plan_ready %}
+    <div class="card soon">
+      <img src="{{ url_for('static', filename='tenger-travel-icon-color.svg') }}" alt="" width="72">
+      <h2>Эхлээд Supabase-ээ бэлдэнэ үү</h2>
+      <p>Постын хүснэгтэд шинэ баганууд хараахан нэмэгдээгүй байна.<br>
+         <code>supabase_content_plan.sql</code> файлыг Supabase-ийн SQL Editor дээр ажиллуулаад энэ хуудсыг дахин ачаална уу.</p>
+    </div>
+  {% else %}
+    <form class="card form-card" method="post" enctype="multipart/form-data">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      {% if error %}<div class="error" style="margin:0 0 16px">{{ error }}</div>{% endif %}
+
+      <label class="dropzone" for="file">
+        <img src="{{ url_for('static', filename='tenger-travel-icon-color.svg') }}" alt="" width="48">
+        <strong>Excel файлаа сонгоно уу</strong>
+        <span id="file-name">.xlsx өргөтгөлтэй, 5 MB хүртэл</span>
+        <input id="file" name="file" type="file" accept=".xlsx" required
+               onchange="document.getElementById('file-name').textContent = this.files[0] ? this.files[0].name : ''">
+      </label>
+
+      <div class="form-actions">
+        <button class="btn btn-inline" type="submit">Шалгах</button>
+        <a class="btn-ghost" href="{{ url_for('drafts') }}">Болих</a>
+      </div>
+      <p class="hint">«Шалгах» дарахад юу ч шууд нэмэгдэхгүй. Эхлээд хэдэн пост орохыг харуулж, таны зөвшөөрлийг асууна.</p>
+    </form>
+
+    <div class="card help">
+      <h2>Excel-д ямар багана байх ёстой вэ?</h2>
+      <table>
+        <thead><tr><th>Багана (англи эсвэл монгол)</th><th>Самбарт</th><th></th></tr></thead>
+        <tbody>
+          <tr><td><code>content_id</code> / Дугаар</td><td>Постын дугаар</td><td class="req">заавал</td></tr>
+          <tr><td><code>topic</code> / Сэдэв</td><td>Гарчиг</td><td class="req">заавал</td></tr>
+          <tr><td><code>publish_date</code> / Огноо</td><td>Нийтлэх огноо</td><td></td></tr>
+          <tr><td><code>platform</code> / Платформ</td><td>Платформ</td><td></td></tr>
+          <tr><td><code>format</code> / Хэлбэр</td><td>Хэлбэр</td><td></td></tr>
+          <tr><td><code>objective_key_message</code> / Гол санаа</td><td>Постын бичвэр</td><td></td></tr>
+          <tr><td><code>visual_concept</code> / Зургийн санаа</td><td>Зургийн санаа</td><td></td></tr>
+        </tbody>
+      </table>
+      <p class="hint">Ижил дугаартай пост самбарт аль хэдийн байвал дахин нэмэгдэхгүй.</p>
+    </div>
+  {% endif %}
+{% endblock %}

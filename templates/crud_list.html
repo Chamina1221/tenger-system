@@ -1,0 +1,58 @@
+{% extends "layout.html" %}
+{% block title %}{{ cfg.eyebrow }}{% endblock %}
+{% block content %}
+  {% set fields = {} %}
+  {% for f in cfg.fields %}{% set _ = fields.update({f.name: f}) %}{% endfor %}
+  <div class="eyebrow">{{ cfg.eyebrow }}</div>
+  <div class="title-row">
+    <h1 class="page-title">{{ cfg.title }} <span class="count">{{ rows|length }}</span></h1>
+    <a class="btn btn-inline" href="{{ url_for('crud_form', table=table) }}">+ Шинэ {{ cfg.one }} нэмэх</a>
+  </div>
+  <p class="page-sub">{{ cfg.sub }}</p>
+  <div class="stripes"><span></span><span></span><span></span></div>
+
+  <form class="search" method="get" role="search">
+    <input type="search" name="q" value="{{ q }}" placeholder="{{ cfg.search_hint }}" aria-label="Хайх">
+    <button class="btn btn-inline" type="submit">Хайх</button>
+    {% if q %}<a class="btn-ghost" href="{{ url_for('crud_list', table=table) }}">Цэвэрлэх</a>{% endif %}
+  </form>
+
+  {% if rows %}
+  <div class="card table-card">
+    <table>
+      <thead>
+        <tr>
+          {% for col in cfg.columns %}<th>{{ fields[col].label }}</th>{% endfor %}
+          <th class="right">Үйлдэл</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in rows %}
+        <tr>
+          {% for col in cfg.columns %}
+            {% set f = fields[col] %}{% set v = r[col] %}
+            <td class="{{ 'strong' if loop.first }} {{ 'nowrap' if f.type in ('date', 'money', 'int') }}">
+              {%- if v is none or v == '' -%}—
+              {%- elif f.type == 'select' -%}<span class="tag status-{{ v }}">{{ f.options.get(v, v) }}</span>
+              {%- elif f.type == 'money' -%}{{ v|money }}
+              {%- elif f.type == 'date' -%}{{ v|replace('-', '.') }}
+              {%- elif col == 'duration_days' -%}{{ v }} өдөр
+              {%- else -%}{{ v }}
+              {%- endif -%}
+            </td>
+          {% endfor %}
+          <td class="right nowrap">
+            <a class="btn-ghost btn-sm" href="{{ url_for('crud_form', table=table, row_id=r.id) }}">Засах</a>
+            <a class="btn-ghost btn-sm btn-danger" href="{{ url_for('crud_delete', table=table, row_id=r.id) }}">Устгах</a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% elif q %}
+    <div class="card empty">«{{ q }}» гэсэн үгээр юу ч олдсонгүй. Өөр үгээр хайгаад үзээрэй.</div>
+  {% else %}
+    <div class="card empty">Одоогоор {{ cfg.one }} бүртгэгдээгүй байна.</div>
+  {% endif %}
+{% endblock %}
