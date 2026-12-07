@@ -576,4 +576,5 @@ def money_filter(v):
 
 
 if __name__ == "__main__":
+    # Зөвхөн компьютер дээр туршихад. Сервер дээр gunicorn ашиглана:  gunicorn app:app
     app.run(host="127.0.0.1", port=5050, debug=False)

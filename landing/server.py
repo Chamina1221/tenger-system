@@ -1,21 +1,17 @@
-"""Tenger Travel landing page-ийг http://localhost:3000 дээр асаана.
+"""Tenger Travel landing page — чат, маягтын код + компьютер дээр туршихад зориулсан сервер.
 
-Ажиллуулах:  python server.py
-Зогсоох:     Ctrl + C
+Компьютер дээр:  python landing/server.py  →  http://localhost:3000   (зогсоох: Ctrl + C)
+                 Энэ сервер ЗӨВХӨН ХӨГЖҮҮЛЭЛТЭД зориулагдсан.
+
+Сервер дээр (production): төслийн үндсэн хавтасны app.py-г gunicorn ажиллуулна:
+                 gunicorn app:app
+                 app.py нь энэ файлын чат, маягтын функцийг ашигладаг.
 
 - public/ хавтас доторх файлуудыг (index.html, лого, зураг) харуулна.
 - "Холбоо барих" маягтаас ирсэн хүсэлтийг messages.csv файлд хадгална.
 - "AI туслах" чатын асуултыг OpenAI руу илгээж, хариуг буцаана.
   OpenAI-ийн түлхүүрийг .env файлаас, файл байхгүй бол орчны хувьсагчаас
-  (OPENAI_API_KEY) уншина. Түлхүүр зөвхөн энэ сервер дээр байна, хөтөг рүү хэзээ ч очихгүй.
-
-Байршуулахад: aidolab г.м. «gunicorn app:app» ажиллуулдаг платформ төслийн үндсэн
-хавтасны app.py-г өөрөө асаана (өөр тохиргоо хэрэггүй). Root Directory сонгож болдог
-платформ (Render, Railway г.м.) дээр бол:
-  Root Directory: landing
-  Build Command:  pip install -r requirements.txt
-  Start Command:  python server.py
-  Environment:    OPENAI_API_KEY=...  (PORT-ыг платформ өөрөө өгнө)
+  (OPENAI_API_KEY) уншина. Түлхүүр зөвхөн сервер дээр байна, хөтөг рүү хэзээ ч очихгүй.
 """
 
 import csv

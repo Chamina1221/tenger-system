@@ -1,8 +1,10 @@
 # Самбар (dashboard/app.py)-д хэрэгтэй сангууд
-# Суулгах: pip install -r dashboard/requirements.txt
-# Ажиллуулах: python dashboard/app.py  →  http://127.0.0.1:5050
+# Суулгах:            pip install -r dashboard/requirements.txt
+# Компьютер дээр:     python dashboard/app.py  →  http://127.0.0.1:5050  (зөвхөн хөгжүүлэлтэд)
+# Сервер дээр:        cd dashboard && gunicorn app:app  (production сервер)
 flask
 requests
 bcrypt
 python-dotenv
 openpyxl
+gunicorn>=23.0
