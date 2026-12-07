@@ -1,8 +1,10 @@
 """Энгийн самбар: users хүснэгтэд байгаа хүн нэвтэрч, ноорог постуудыг харна."""
 
+import json
 import os
 import re
 import secrets
+import tempfile
 import time
 from collections import defaultdict, deque
 from datetime import datetime, timezone
@@ -21,9 +23,25 @@ SUPABASE_URL = os.environ["SUPABASE_URL"].rstrip("/")
 SUPABASE_KEY = os.environ["SUPABASE_SECRET_KEY"]
 
 app = Flask(__name__)
-app.secret_key = secrets.token_hex(32)  # самбар дахин асахад бүгд дахин нэвтэрнэ
+# Сервер дээр SECRET_KEY-г заавал орчны хувьсагчид өгнө: сервер хэд хэдэн процесс зэрэг
+# ажиллуулдаг тул бүгд ижил түлхүүртэй байх ёстой, эс бөгөөс нэвтэрсэн хүн санамсаргүй гарна.
+# Компьютер дээр байхгүй бол санамсаргүй түлхүүр (самбар дахин асахад бүгд дахин нэвтэрнэ).
+SECRET_KEY = os.environ.get("SECRET_KEY", "").strip()
+app.secret_key = SECRET_KEY or secrets.token_hex(32)
 app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax",
+                  SESSION_COOKIE_NAME="tt_admin",
+                  # SECRET_KEY өгсөн = сервер дээр (https) → күүкиг зөвхөн https-ээр илгээнэ
+                  SESSION_COOKIE_SECURE=bool(SECRET_KEY),
                   MAX_CONTENT_LENGTH=5 * 1024 * 1024)  # оруулах файл 5 MB-аас ихгүй
+
+
+def client_ip():
+    """Хэрэглэгчийн жинхэнэ IP. Сервер дээр хүсэлт прокси дамжиж ирдэг тул
+    X-Forwarded-For-ын хамгийн сүүлийн утгыг (прокси өөрөө нэмсэн) авна."""
+    fwd = request.headers.get("X-Forwarded-For", "")
+    if fwd.strip():
+        return fwd.split(",")[-1].strip()
+    return request.remote_addr or "?"
 
 EMAIL_RE = re.compile(r"^[^@\s'\"<>;]+@[^@\s'\"<>;]+\.[a-z]{2,}$")
 DIGITS_RE = re.compile(r"^[0-9]+$")
@@ -88,7 +106,7 @@ def login():
     if request.method == "POST":
         email = request.form.get("email", "").strip().lower()[:200]
         password = request.form.get("password", "")[:200]
-        ip = request.remote_addr or "?"
+        ip = client_ip()
         if too_many_attempts(ip):
             error = "Олон удаа буруу оролдсон тул 10 минут хүлээгээд дахин оролдоно уу."
             return render_template("login.html", error=error), 429
@@ -158,7 +176,6 @@ PLAN_LABELS = {"content_id": "Дугаар", "publish_date": "Огноо", "plat
                "title": "Сэдэв", "body": "Гол санаа", "visual_idea": "Зургийн санаа"}
 PLAN_MAXLEN = {"content_id": 60, "platform": 100, "format": 60, "title": 300, "body": 5000, "visual_idea": 10000}
 MAX_PLAN_ROWS = 1000
-PENDING_IMPORTS = {}   # түр хадгалах: батлахыг хүлээж буй оруулалтууд
 PENDING_TTL = 30 * 60
 
 
@@ -243,10 +260,58 @@ def existing_content_ids():
     return {r["content_id"] for r in rows}
 
 
+# Батлахыг хүлээж буй оруулалтыг түр файлд хадгална. Сервер дээр хэд хэдэн процесс
+# ажилладаг тул санах ойд (dict) хадгалвал «Батлах» өөр процесс дээр очиход олдохгүй.
+PENDING_DIR = os.path.join(tempfile.gettempdir(), "tenger-imports")
+TOKEN_RE = re.compile(r"^[A-Za-z0-9_-]{16,64}$")
+
+
+def _pending_path(token):
+    return os.path.join(PENDING_DIR, f"{token}.json")
+
+
 def purge_pending():
+    if not os.path.isdir(PENDING_DIR):
+        return
     now = time.time()
-    for k in [k for k, v in PENDING_IMPORTS.items() if now - v["created"] > PENDING_TTL]:
-        PENDING_IMPORTS.pop(k, None)
+    for name in os.listdir(PENDING_DIR):
+        path = os.path.join(PENDING_DIR, name)
+        try:
+            if now - os.path.getmtime(path) > PENDING_TTL:
+                os.remove(path)
+        except OSError:
+            pass
+
+
+def pending_put(token, data):
+    os.makedirs(PENDING_DIR, exist_ok=True)
+    tmp = _pending_path(token) + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False)
+    os.replace(tmp, _pending_path(token))
+
+
+def pending_take(token):
+    """Оруулалтыг авч устгана. Хоёр удаа дарсан ч зөвхөн нэг нь авна."""
+    if not TOKEN_RE.match(token or ""):
+        return None
+    claimed = _pending_path(token) + f".{os.getpid()}.taken"
+    try:
+        os.replace(_pending_path(token), claimed)   # нэг л процесс амжина
+    except OSError:
+        return None
+    try:
+        if time.time() - os.path.getmtime(claimed) > PENDING_TTL:
+            return None
+        with open(claimed, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return None
+    finally:
+        try:
+            os.remove(claimed)
+        except OSError:
+            pass
 
 
 @app.route("/drafts/import", methods=["GET", "POST"])
@@ -278,7 +343,7 @@ def import_plan():
 
     purge_pending()
     token = secrets.token_urlsafe(16)
-    PENDING_IMPORTS[token] = {"email": session["email"], "rows": new_rows, "created": time.time()}
+    pending_put(token, {"email": session["email"], "rows": new_rows})
     return render_template("import_preview.html", token=token, filename=file.filename,
                            new_rows=new_rows, already=already, errors=errors, dup_in_file=dup_in_file)
 
@@ -287,11 +352,10 @@ def import_plan():
 @login_required
 def import_plan_confirm():
     token = request.form.get("token", "")
-    pending = PENDING_IMPORTS.get(token)
-    if not check_csrf() or not pending or pending["email"] != session["email"]:
+    pending = pending_take(token) if check_csrf() else None
+    if not pending or pending.get("email") != session["email"]:
         flash("Оруулалтын хугацаа дууссан байна. Файлаа дахин сонгоно уу.", "error")
         return redirect(url_for("import_plan"))
-    PENDING_IMPORTS.pop(token, None)
 
     # Энэ хооронд өөр хүн оруулсан байж магадгүй тул дахин шалгана
     existing = existing_content_ids()

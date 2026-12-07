@@ -8,7 +8,8 @@
 
 Түлхүүр: платформын Environment Variables хэсэгт OPENAI_API_KEY нэмнэ.
 
-Самбар (ажилтнуудын) dashboard/ хавтсанд тусдаа байгаа — энэ хаягаар харагдахгүй.
+Админ самбар (ажилтнуудын):  /admin  — код нь dashboard/ хавтсанд.
+  Environment Variables-д SUPABASE_URL, SUPABASE_SECRET_KEY, SECRET_KEY хэрэгтэй.
 """
 
 import os
@@ -71,6 +72,45 @@ def no_store_api(resp):
     if request.path.startswith("/api/"):
         resp.headers["Cache-Control"] = "no-store"
     return resp
+
+
+# ---------------------------------------------------------
+# Админ самбар → /admin  (код нь dashboard/app.py-д)
+# Самбарт SUPABASE_URL, SUPABASE_SECRET_KEY хэрэгтэй. Байхгүй эсвэл алдаа гарвал
+# landing page ажилласаар байна, /admin дээр л тайлбар гарна.
+# ---------------------------------------------------------
+
+def _admin_unavailable(reason):
+    def wsgi(environ, start_response):
+        body = ("Админ самбар түр ажиллахгүй байна. Серверийн лог-ийг шалгана уу.").encode("utf-8")
+        start_response("503 Service Unavailable", [("Content-Type", "text/plain; charset=utf-8"),
+                                                   ("Content-Length", str(len(body)))])
+        return [body]
+    print(f"[Админ] /admin асаагүй: {reason}", flush=True)
+    return wsgi
+
+
+try:
+    from dashboard.app import app as admin_app
+    if not os.environ.get("SECRET_KEY"):
+        print("[Админ] АНХААР: SECRET_KEY алга — нэвтэрсэн хүмүүс санамсаргүй гарч болно. "
+              "Environment Variables-д SECRET_KEY нэмнэ үү.", flush=True)
+    admin = admin_app
+except KeyError as e:                       # SUPABASE_URL / SUPABASE_SECRET_KEY алга
+    admin = _admin_unavailable(f"Environment Variables-д {e.args[0]} алга байна.")
+except Exception as e:                      # бусад алдаа (сан суугаагүй г.м.)
+    admin = _admin_unavailable(f"{type(e).__name__}: {e}")
+
+from werkzeug.middleware.dispatcher import DispatcherMiddleware   # noqa: E402
+
+app.wsgi_app = DispatcherMiddleware(app.wsgi_app, {"/admin": admin})
+
+
+@app.get("/admin")
+def admin_slash():
+    """/admin → /admin/ (самбарын нүүр)."""
+    from flask import redirect
+    return redirect("/admin/", code=308)
 
 
 print(f"Tenger Travel landing (gunicorn): AI туслах загвар {landing.OPENAI_MODEL}, түлхүүр "
