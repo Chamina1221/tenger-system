@@ -31,10 +31,11 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 HERE = os.path.dirname(os.path.abspath(__file__))
 PUBLIC = os.path.join(HERE, "public")
 MESSAGES = os.path.join(HERE, "messages.csv")   # public/-ээс гадна: вэбээр харагдахгүй
-# Байршуулах платформ (Render, Railway г.м.) PORT-ыг өөрөө өгнө. Компьютер дээр 3000.
+# Энэ сервер зөвхөн компьютер дээр туршихад (сервер дээр gunicorn өөрөө хаягаа сонгоно).
 PORT = int(os.environ.get("PORT") or 3000)
-# 0.0.0.0 = бүх хаягаас хүсэлт хүлээж авна (платформ дээр заавал хэрэгтэй)
-HOST = os.environ.get("HOST") or "0.0.0.0"
+# 127.0.0.1 = зөвхөн энэ компьютерээс хандана. Бусад төхөөрөмжөөс (утас г.м.) туршихыг
+# хүсвэл орчны хувьсагчид HOST-ыг тохируулна.
+HOST = os.environ.get("HOST") or "127.0.0.1"
 FIELDS = {"name": 100, "phone": 30, "service": 50, "people": 5, "destination": 200, "date": 10, "message": 2000}
 
 
@@ -162,12 +163,18 @@ def ask_openai(history):
         "messages": [{"role": "system", "content": SYSTEM_PROMPT}, *history],
         "max_completion_tokens": 600,
     }
+    # Хаяг тогтмол (хэрэглэгч өөрчилж чадахгүй), гэхдээ https биш хаяг (file:// г.м.) хэзээ ч
+    # нээгдэхгүйг энд баталгаажуулна. Түлхүүрийг шифрлэгдээгүй холболтоор илгээхгүй.
+    if not OPENAI_URL.startswith("https://"):
+        raise ChatError("AI туслах түр ажиллахгүй байна.", 500)
     req = urllib.request.Request(
         OPENAI_URL, data=json.dumps(payload).encode("utf-8"), method="POST",
         headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
     )
     try:
-        with urllib.request.urlopen(req, timeout=25) as r:   # gunicorn 30 секундэд тасалдаг
+        # Bandit-ийн B310 анхааруулгыг энд хаав: хаяг нь дээр шалгасан тогтмол https хаяг,
+        # хэрэглэгчийн өгөгдөл ордоггүй. 25 секунд: gunicorn 30 секундэд тасалдаг.
+        with urllib.request.urlopen(req, timeout=25) as r:  # nosec B310
             data = json.loads(r.read())
     except urllib.error.HTTPError as e:
         # Алдааны дэлгэрэнгүйг зөвхөн серверийн цонхонд бичнэ (түлхүүргүйгээр)
