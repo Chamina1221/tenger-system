@@ -9,7 +9,9 @@
   OpenAI-ийн түлхүүрийг .env файлаас, файл байхгүй бол орчны хувьсагчаас
   (OPENAI_API_KEY) уншина. Түлхүүр зөвхөн энэ сервер дээр байна, хөтөг рүү хэзээ ч очихгүй.
 
-Байршуулахад (Render, Railway г.м.):
+Байршуулахад: aidolab г.м. «gunicorn app:app» ажиллуулдаг платформ төслийн үндсэн
+хавтасны app.py-г өөрөө асаана (өөр тохиргоо хэрэггүй). Root Directory сонгож болдог
+платформ (Render, Railway г.м.) дээр бол:
   Root Directory: landing
   Build Command:  pip install -r requirements.txt
   Start Command:  python server.py
@@ -20,6 +22,7 @@ import csv
 import json
 import os
 import sys
+import tempfile
 import threading
 import time
 import urllib.error
@@ -59,7 +62,8 @@ def load_env(path):
 # landing/.env эсвэл төслийн үндсэн хавтасны .env (аль нь байгааг нь)
 load_env(os.path.join(HERE, ".env"))
 load_env(os.path.join(HERE, "..", ".env"))
-sys.stdout.reconfigure(line_buffering=True)   # платформын лог дээр мөр бүр шууд харагдана
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(line_buffering=True)   # платформын лог дээр мөр бүр шууд харагдана
 
 # ---------------------------------------------------------
 # AI туслах
@@ -167,7 +171,7 @@ def ask_openai(history):
         headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
     )
     try:
-        with urllib.request.urlopen(req, timeout=30) as r:
+        with urllib.request.urlopen(req, timeout=25) as r:   # gunicorn 30 секундэд тасалдаг
             data = json.loads(r.read())
     except urllib.error.HTTPError as e:
         # Алдааны дэлгэрэнгүйг зөвхөн серверийн цонхонд бичнэ (түлхүүргүйгээр)
@@ -190,7 +194,46 @@ def ask_openai(history):
 
 
 # ---------------------------------------------------------
-# Сервер
+# Холбоо барих маягт
+# ---------------------------------------------------------
+
+contact_lock = threading.Lock()
+
+
+def _append_csv(path, row):
+    new_file = not os.path.exists(path)
+    with open(path, "a", newline="", encoding="utf-8-sig") as f:   # Excel-д монгол үсэг зөв харагдана
+        w = csv.writer(f)
+        if new_file:
+            w.writerow(["received_at", *FIELDS])
+        # Excel томьёо болж ажиллахаас сэргийлнэ
+        w.writerow([datetime.now().isoformat(timespec="seconds"),
+                    *("'" + v if v and v[0] in "=+-@" else v for v in row.values())])
+
+
+def save_contact(data):
+    """Маягтын хүсэлтийг CSV-д хадгална. HTTP төлөвийн кодыг буцаана (200 = амжилттай)."""
+    if not isinstance(data, dict):
+        return 400
+    row = {k: str(data.get(k, "")).strip()[:limit] for k, limit in FIELDS.items()}
+    if not row["name"] or not row["phone"]:
+        return 400
+    # Платформ дээр landing/ хавтас руу бичих эрхгүй байж болно — тэгвэл түр хавтсанд
+    fallback = os.path.join(tempfile.gettempdir(), "tenger-messages.csv")
+    with contact_lock:
+        for path in (MESSAGES, fallback):
+            try:
+                _append_csv(path, row)
+                if path != MESSAGES:
+                    print(f"[Маягт] {MESSAGES} руу бичиж чадсангүй, {path}-д хадгаллаа.")
+                return 200
+            except OSError as e:
+                print(f"[Маягт] {path} руу бичиж чадсангүй: {e}")
+    return 500
+
+
+# ---------------------------------------------------------
+# Сервер (компьютер дээр: python server.py)
 # ---------------------------------------------------------
 
 class Handler(SimpleHTTPRequestHandler):
@@ -248,18 +291,9 @@ class Handler(SimpleHTTPRequestHandler):
         data = self.read_json()
         if not isinstance(data, dict):
             return self.send_error(400)
-        row = {k: str(data.get(k, "")).strip()[:limit] for k, limit in FIELDS.items()}
-        if not row["name"] or not row["phone"]:
-            return self.send_error(400)
-
-        new_file = not os.path.exists(MESSAGES)
-        with open(MESSAGES, "a", newline="", encoding="utf-8-sig") as f:   # Excel-д монгол үсэг зөв харагдана
-            w = csv.writer(f)
-            if new_file:
-                w.writerow(["received_at", *FIELDS])
-            # Excel томьёо болж ажиллахаас сэргийлнэ
-            w.writerow([datetime.now().isoformat(timespec="seconds"),
-                        *("'" + v if v and v[0] in "=+-@" else v for v in row.values())])
+        status = save_contact(data)
+        if status != 200:
+            return self.send_error(status)
         self.send_json({"ok": True})
 
 

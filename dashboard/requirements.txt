@@ -1,0 +1,8 @@
+# Самбар (dashboard/app.py)-д хэрэгтэй сангууд
+# Суулгах: pip install -r dashboard/requirements.txt
+# Ажиллуулах: python dashboard/app.py  →  http://127.0.0.1:5050
+flask
+requests
+bcrypt
+python-dotenv
+openpyxl
