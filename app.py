@@ -102,15 +102,13 @@ except Exception as e:                      # бусад алдаа (сан су
     admin = _admin_unavailable(f"{type(e).__name__}: {e}")
 
 from werkzeug.middleware.dispatcher import DispatcherMiddleware   # noqa: E402
+from werkzeug.middleware.proxy_fix import ProxyFix                # noqa: E402
 
-app.wsgi_app = DispatcherMiddleware(app.wsgi_app, {"/admin": admin})
-
-
-@app.get("/admin")
-def admin_slash():
-    """/admin → /admin/ (самбарын нүүр)."""
-    from flask import redirect
-    return redirect("/admin/", code=308)
+# /admin/... хүсэлтийг самбар руу, бусдыг landing руу.
+# ProxyFix: сервер платформын проксигийн (nginx) ард байгаа тул проксигийн дамжуулсан
+# жинхэнэ хаяг (https) болон IP-г ашиглана — эс бөгөөс /admin → http:// руу шилжүүлдэг.
+app.wsgi_app = ProxyFix(DispatcherMiddleware(app.wsgi_app, {"/admin": admin}),
+                        x_for=1, x_proto=1, x_host=1)
 
 
 print(f"Tenger Travel landing (gunicorn): AI туслах загвар {landing.OPENAI_MODEL}, түлхүүр "
