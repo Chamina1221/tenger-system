@@ -1,110 +1,78 @@
-"""Tenger Travel landing page — байршуулах платформд (aidolab г.м.) зориулсан.
+"""Tenger Travel landing page — байршуулах платформд (aidolab г.м.) зориулсан Flask програм.
 
 Платформ үүнийг өөрөө ингэж асаана:   gunicorn app:app
 Компьютер дээр туршихад:             python landing/server.py   (http://localhost:3000)
 
 Энд шинэ логик байхгүй: чат, маягтын бүх код landing/server.py-д байгаа,
-энэ файл зөвхөн түүнийг gunicorn ойлгодог (WSGI) хэлбэрт оруулна.
-Нэмэлт сан шаардлагагүй — зөвхөн Python-ы суурь сангууд.
+энэ файл зөвхөн түүнийг Flask-аар нийтэд гаргана.
 
 Түлхүүр: платформын Environment Variables хэсэгт OPENAI_API_KEY нэмнэ.
 
-Самбар (ажилтнуудын) dashboard/ хавтсанд тусдаа байгаа.
+Самбар (ажилтнуудын) dashboard/ хавтсанд тусдаа байгаа — энэ хаягаар харагдахгүй.
 """
 
-import json
-import mimetypes
 import os
+
+from flask import Flask, jsonify, request, send_from_directory
 
 from landing import server as landing   # .env / орчны хувьсагчийг энд уншина
 
-PUBLIC = os.path.realpath(landing.PUBLIC)
-MAX_BODY = 20_000
-
-mimetypes.add_type("image/svg+xml", ".svg")
-
-
-def _respond(start_response, status, body=b"", content_type="text/plain; charset=utf-8", extra=()):
-    headers = [("Content-Type", content_type), ("Content-Length", str(len(body))), *extra]
-    start_response(status, headers)
-    return [body]
+# public/ доторх файлууд (index.html, assets/...) шууд хаягаараа нээгдэнэ.
+# Flask зөвхөн энэ хавтсаас файл өгнө — .env, код зэрэг гаднаас харагдахгүй.
+app = Flask(__name__, static_folder=landing.PUBLIC, static_url_path="")
+app.config["MAX_CONTENT_LENGTH"] = 20_000   # 20 KB-аас том хүсэлтийг хүлээж авахгүй
 
 
-def _json(start_response, obj, code=200):
-    status = {200: "200 OK", 400: "400 Bad Request", 413: "413 Payload Too Large",
-              429: "429 Too Many Requests", 500: "500 Internal Server Error",
-              502: "502 Bad Gateway", 503: "503 Service Unavailable"}.get(code, f"{code} Error")
-    body = json.dumps(obj, ensure_ascii=False).encode("utf-8")
-    return _respond(start_response, status, body, "application/json; charset=utf-8",
-                    [("Cache-Control", "no-store")])
-
-
-def _read_json(environ):
-    try:
-        length = int(environ.get("CONTENT_LENGTH") or 0)
-    except ValueError:
-        return None
-    if length <= 0 or length > MAX_BODY:
-        return None
-    try:
-        return json.loads(environ["wsgi.input"].read(length))
-    except ValueError:
-        return None
-
-
-def _client_ip(environ):
+def client_ip():
     """Платформын прокси нэмсэн X-Forwarded-For-ын сүүлийн утга = жинхэнэ IP."""
-    fwd = environ.get("HTTP_X_FORWARDED_FOR", "")
+    fwd = request.headers.get("X-Forwarded-For", "")
     if fwd.strip():
         return fwd.split(",")[-1].strip()
-    return environ.get("REMOTE_ADDR", "?")
+    return request.remote_addr or "?"
 
 
-def _static(environ, start_response, path):
-    """public/ доторх файлыг буцаана. Хавтасны жагсаалт, гадагш гарах замыг хаана."""
-    if path.endswith("/"):
-        path += "index.html"
-    full = os.path.realpath(os.path.join(PUBLIC, path.lstrip("/")))
-    if not full.startswith(PUBLIC + os.sep) or not os.path.isfile(full):
-        return _respond(start_response, "404 Not Found", "Хуудас олдсонгүй.".encode("utf-8"))
-    with open(full, "rb") as f:
-        body = f.read()
-    ctype = mimetypes.guess_type(full)[0] or "application/octet-stream"
-    if ctype.startswith("text/") or ctype in ("image/svg+xml", "application/javascript"):
-        ctype += "; charset=utf-8"
-    cache = "no-cache" if full.endswith(".html") else "public, max-age=3600"
-    if environ["REQUEST_METHOD"] == "HEAD":
-        start_response("200 OK", [("Content-Type", ctype), ("Content-Length", str(len(body))),
-                                  ("Cache-Control", cache)])
-        return [b""]
-    return _respond(start_response, "200 OK", body, ctype, [("Cache-Control", cache)])
+@app.get("/")
+def home():
+    return send_from_directory(landing.PUBLIC, "index.html", max_age=0)
 
 
-def app(environ, start_response):
-    method = environ["REQUEST_METHOD"]
-    path = environ.get("PATH_INFO") or "/"
+@app.post("/api/chat")
+def chat():
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify(error="Асуултаа дахин бичээрэй."), 400
+    if landing.too_many_chats(client_ip()):
+        return jsonify(error="Та олон асуулт асуулаа. Хэдэн минут амраад дахин асуугаарай."), 429
+    try:
+        answer = landing.ask_openai(landing.clean_history(data.get("messages")))
+    except landing.ChatError as e:
+        return jsonify(error=str(e)), e.status
+    return jsonify(reply=answer)
 
-    if method == "POST" and path == "/api/chat":
-        data = _read_json(environ)
-        if not isinstance(data, dict):
-            return _json(start_response, {"error": "Асуултаа дахин бичээрэй."}, 400)
-        if landing.too_many_chats(_client_ip(environ)):
-            return _json(start_response, {"error": "Та олон асуулт асуулаа. Хэдэн минут амраад дахин асуугаарай."}, 429)
-        try:
-            answer = landing.ask_openai(landing.clean_history(data.get("messages")))
-        except landing.ChatError as e:
-            return _json(start_response, {"error": str(e)}, e.status)
-        return _json(start_response, {"reply": answer})
 
-    if method == "POST" and path == "/api/contact":
-        code = landing.save_contact(_read_json(environ))
-        return _json(start_response, {"ok": code == 200}, code)
+@app.post("/api/contact")
+def contact():
+    code = landing.save_contact(request.get_json(silent=True))
+    return jsonify(ok=code == 200), code
 
-    if method in ("GET", "HEAD"):
-        return _static(environ, start_response, path)
 
-    return _respond(start_response, "405 Method Not Allowed", b"", extra=[("Allow", "GET, HEAD, POST")])
+@app.errorhandler(404)
+def not_found(e):
+    return "Хуудас олдсонгүй.", 404, {"Content-Type": "text/plain; charset=utf-8"}
+
+
+@app.errorhandler(413)
+def too_large(e):
+    return jsonify(error="Мессеж хэт урт байна."), 413
+
+
+@app.after_request
+def no_store_api(resp):
+    if request.path.startswith("/api/"):
+        resp.headers["Cache-Control"] = "no-store"
+    return resp
 
 
 print(f"Tenger Travel landing (gunicorn): AI туслах загвар {landing.OPENAI_MODEL}, түлхүүр "
-      f"{'олдлоо' if os.environ.get('OPENAI_API_KEY') else 'АЛГА — Environment Variables-д OPENAI_API_KEY нэмнэ үү'}")
+      f"{'олдлоо' if os.environ.get('OPENAI_API_KEY') else 'АЛГА — Environment Variables-д OPENAI_API_KEY нэмнэ үү'}",
+      flush=True)

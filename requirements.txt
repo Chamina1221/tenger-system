@@ -1,4 +1,5 @@
 # Байршуулах платформ (aidolab г.м.) энэ файлыг уншиж суулгана.
-# Landing page (app.py) зөвхөн Python-ы суурь сангуудыг ашигладаг.
-# Production сервер: gunicorn. Эхлүүлэх команд:  gunicorn app:app
+# Landing page (app.py) — Flask програм. Production сервер: gunicorn.
+# Эхлүүлэх команд:  gunicorn app:app
+flask>=3.0
 gunicorn>=23.0
