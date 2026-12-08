@@ -1,7 +1,7 @@
 -- =========================================================
 -- supabase.sql
 -- Supabase → SQL Editor дээр бүхэлд нь хуулж "Run" дарна.
--- АНХААР: доорх 3-р хэсэгт нууц үгээ заавал бичнэ үү.
+-- АНХААР: доорх 3-р хэсэгт и-мэйл, нууц үгээ заавал бичнэ үү (Supabase дээр л, GitHub-д биш).
 -- =========================================================
 
 
@@ -77,9 +77,12 @@ insert into public.bookings (customer_name, phone, email, service, booking_date,
 -- Нууц үгийг bcrypt-ээр нууцалж хадгална — буцааж уншигдахгүй.
 do $$
 declare
-  my_email    text := 'admin@ai-academy.asia';
+  my_email    text := 'ЭНД_ИМЭЙЛЭЭ_БИЧ';   -- самбарт нэвтрэх и-мэйл (GitHub-д жинхэнийг бүү хадгал)
   my_password text := 'ЭНД_НУУЦ_ҮГЭЭ_БИЧ';
 begin
+  if position('ИМЭЙЛ' in my_email) > 0 or position('@' in my_email) = 0 then
+    raise exception 'Нэвтрэх и-мэйлээ бичээгүй байна.';
+  end if;
   if position('НУУЦ_ҮГ' in my_password) > 0 or length(my_password) < 8 then
     raise exception 'Нууц үгээ бичээгүй эсвэл 8 тэмдэгтээс богино байна.';
   end if;
