@@ -608,8 +608,12 @@ def error_page(kind, code):
 @app.errorhandler(requests.RequestException)
 def supabase_error(e):
     """Supabase алдаа өгвөл (эсвэл холбогдож чадахгүй бол) ойлгомжтой хуудас харуулна."""
-    status = getattr(getattr(e, "response", None), "status_code", None)
-    kind = {404: "missing", 403: "blocked"}.get(status, "supabase")
+    resp = getattr(e, "response", None)
+    status = getattr(resp, "status_code", None)
+    # Шалтгааныг серверийн лог руу бичнэ (зочдод харагдахгүй, түлхүүр орохгүй)
+    detail = resp.text[:300] if resp is not None else f"{type(e).__name__}: {e}"
+    print(f"[Админ] Supabase алдаа {status or ''} {request.path}: {detail}", flush=True)
+    kind ={404: "missing", 403: "blocked"}.get(status, "supabase")
     return error_page(kind, 500)
 
 
